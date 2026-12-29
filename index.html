@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CIN &amp; LLPIN Checker — FileSure</title>
+    <meta
+      name="description"
+      content="Check and decode Indian Corporate Identity Numbers (CIN) and LLPINs in bulk. Spot exact formatting errors, O/0 and I/1 mix-ups, unusual codes, and duplicates right in your browser."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#results-section">Skip to results</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">FS</span>
+          <span class="brand-name">FileSure</span>
+          <span class="brand-divider" aria-hidden="true">/</span>
+          <span class="brand-tool">Compliance Tools</span>
+        </div>
+        <span class="privacy-badge" title="All checks run locally in your browser">
+          Runs locally &middot; No data uploaded
+        </span>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="intro" aria-labelledby="page-title">
+        <h1 id="page-title">CIN &amp; LLPIN Checker</h1>
+        <p class="subtitle">
+          Paste Indian company CINs or LLPINs, one per line, to decode each number and catch exact formatting errors.
+        </p>
+      </section>
+
+      <section class="input-card" aria-label="Input codes">
+        <div class="input-header">
+          <label class="input-label" for="input-codes">
+            CINs and LLPINs <span class="label-hint">(one per line)</span>
+          </label>
+          <div class="input-actions">
+            <button type="button" id="btn-example" class="btn btn-secondary">
+              Try an example
+            </button>
+            <button type="button" id="btn-clear" class="btn btn-ghost" disabled>
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="input-codes"
+          class="code-textarea"
+          rows="7"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="characters"
+          placeholder="L17110MH1973PLC019786&#10;AAA-1234&#10;U72900DL2019PTC349962"
+          aria-describedby="input-disclaimer input-meta"
+        ></textarea>
+
+        <div class="input-footer">
+          <p id="input-disclaimer" class="disclaimer">
+            <span class="disclaimer-icon" aria-hidden="true">i</span>
+            <span>
+              A valid result means the format is correct &mdash; not that the company exists. Verify live status on
+              <a href="https://www.mca.gov.in/" target="_blank" rel="noopener noreferrer">mca.gov.in</a>.
+            </span>
+          </p>
+          <span id="input-meta" class="input-meta" aria-live="polite">0 lines</span>
+        </div>
+      </section>
+
+      <section
+        id="results-section"
+        class="results-section"
+        aria-labelledby="results-heading"
+        tabindex="-1"
+      >
+        <h2 id="results-heading" class="sr-only">Validation results</h2>
+
+        <!-- Summary / Filter Bar (shown when results exist) -->
+        <div id="toolbar" class="toolbar" hidden>
+          <div class="filter-group" role="group" aria-label="Filter results by status">
+            <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">
+              <span class="filter-label">All</span>
+              <span id="count-all" class="filter-count">0</span>
+            </button>
+            <button type="button" class="filter-btn filter-valid" data-filter="valid" aria-pressed="false">
+              <span class="filter-label"><span aria-hidden="true">&#10003;</span> Valid</span>
+              <span id="count-valid" class="filter-count">0</span>
+            </button>
+            <button type="button" class="filter-btn filter-warning" data-filter="warning" aria-pressed="false">
+              <span class="filter-label"><span aria-hidden="true">&#9888;</span> Warnings</span>
+              <span id="count-warning" class="filter-count">0</span>
+            </button>
+            <button type="button" class="filter-btn filter-invalid" data-filter="invalid" aria-pressed="false">
+              <span class="filter-label"><span aria-hidden="true">&#10005;</span> Invalid</span>
+              <span id="count-invalid" class="filter-count">0</span>
+            </button>
+          </div>
+
+          <div class="export-group">
+            <button type="button" id="btn-copy" class="btn btn-secondary">
+              Copy results
+            </button>
+            <button type="button" id="btn-csv" class="btn btn-primary">
+              Download CSV
+            </button>
+          </div>
+        </div>
+
+        <p id="status-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+        <div id="action-toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+        <p id="warning-overlap-note" class="overlap-note" hidden></p>
+
+        <!-- Empty state -->
+        <div id="empty-state" class="empty-state">
+          <p class="empty-title">No codes checked yet</p>
+          <p class="empty-copy">
+            Paste one or more CINs or LLPINs above, or load a sample list to see how each number is decoded.
+          </p>
+
+          <div class="anatomy-grid" aria-label="Format reference">
+            <div class="anatomy-card">
+              <p class="anatomy-heading">Company CIN &middot; 21 characters</p>
+              <div class="anatomy-parts" aria-hidden="true">
+                <span class="part"><strong class="mono">L</strong><small>Listed</small></span>
+                <span class="part"><strong class="mono">17110</strong><small>Industry</small></span>
+                <span class="part"><strong class="mono">MH</strong><small>State/RoC</small></span>
+                <span class="part"><strong class="mono">1973</strong><small>Year</small></span>
+                <span class="part"><strong class="mono">PLC</strong><small>Type</small></span>
+                <span class="part"><strong class="mono">019786</strong><small>Reg. no.</small></span>
+              </div>
+              <p class="sr-only">
+                Example L17110MH1973PLC019786: listing status L, 5-digit industry code 17110, 2-letter state or RoC code MH, 4-digit year 1973, 3-letter company type PLC, 6-digit registration number 019786.
+              </p>
+            </div>
+
+            <div class="anatomy-card">
+              <p class="anatomy-heading">LLPIN &middot; 8 characters</p>
+              <div class="anatomy-parts" aria-hidden="true">
+                <span class="part"><strong class="mono">AAA</strong><small>Letters</small></span>
+                <span class="part"><strong class="mono">-</strong><small>Hyphen</small></span>
+                <span class="part"><strong class="mono">1234</strong><small>Number</small></span>
+              </div>
+              <p class="anatomy-footnote">No state, year, or listing status is encoded in an LLPIN.</p>
+            </div>
+          </div>
+
+          <button type="button" id="btn-empty-example" class="btn btn-secondary">
+            Try an example
+          </button>
+        </div>
+
+        <!-- Filtered empty state -->
+        <div id="filter-empty" class="empty-state compact" hidden>
+          <p class="empty-title">No lines match this filter</p>
+          <button type="button" id="btn-reset-filter" class="btn btn-secondary">
+            Show all lines
+          </button>
+        </div>
+
+        <!-- Desktop Table View -->
+        <div id="table-wrap" class="table-wrap" hidden>
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-line">#</th>
+                <th scope="col" class="col-input">Number &amp; Findings</th>
+                <th scope="col" class="col-status">Status</th>
+                <th scope="col" class="col-entity">Entity</th>
+                <th scope="col" class="col-listing">Listing</th>
+                <th scope="col" class="col-state">State / RoC</th>
+                <th scope="col" class="col-year">Year</th>
+                <th scope="col" class="col-type">Company Type</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Stacked Cards View -->
+        <div id="cards-wrap" class="cards-wrap" hidden></div>
+
+        <!-- Progressive Pagination for Large Batches -->
+        <div id="load-more-bar" class="load-more-bar" hidden>
+          <span id="showing-label" class="showing-label"></span>
+          <div class="load-more-actions">
+            <button type="button" id="btn-load-more" class="btn btn-secondary">
+              Show 100 more
+            </button>
+            <button type="button" id="btn-load-all" class="btn btn-ghost">
+              Show all
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          Format check only &mdash; does not confirm live incorporation, strike-off, or listing status.
+          Always verify on <a href="https://www.mca.gov.in/" target="_blank" rel="noopener noreferrer">mca.gov.in</a>.
+        </p>
+        <p>
+          Supports standard Indian CINs (incl. S.O. 4850(E) / S.O. 6112(E) RoC codes effective Feb 2026) and LLPINs.
+          Blank lines are ignored; duplicates and unusual combinations raise warnings.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="./ui.js"></script>
+  </body>
+</html>
