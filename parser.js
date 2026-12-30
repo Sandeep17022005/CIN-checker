@@ -845,6 +845,8 @@ function findEmbeddedWrapper(trimmed, currentYear) {
     /[A-Za-z]{3}-\d{4}/g,
   ];
 
+  // Collect all non-overlapping bounded CIN/LLPIN-shaped tokens on the line.
+  const candidates = [];
   for (const re of patterns) {
     re.lastIndex = 0;
     let m;
@@ -857,43 +859,64 @@ function findEmbeddedWrapper(trimmed, currentYear) {
       const next = end < trimmed.length ? trimmed[end] : '';
       if ((prev && isAsciiAlnum(prev)) || (next && isAsciiAlnum(next))) continue;
 
-      const candidate = m[0];
-      const parsed = parseLine(candidate, { currentYear });
-      if (!parsed.valid) continue;
+      const overlaps = candidates.some((c) => start < c.end && end > c.start);
+      if (overlaps) continue;
 
-      const beforeRaw = trimmed.slice(0, start);
-      const afterRaw = trimmed.slice(end);
-      const beforeDesc = describeExtraChunk(beforeRaw);
-      const afterDesc = describeExtraChunk(afterRaw);
-
-      let message;
-      let found;
-      if (beforeRaw && afterRaw) {
-        message = `Extra text around the ${parsed.codeType}: ${beforeDesc} before and ${afterDesc} after. Only the ${parsed.codeType} should be on this line.`;
-        found = `${beforeRaw} … ${afterRaw}`;
-      } else if (beforeRaw) {
-        message = `Extra text before the ${parsed.codeType}: ${beforeDesc}. Only the ${parsed.codeType} should be on this line.`;
-        found = beforeRaw;
-      } else {
-        message = `Extra text after the ${parsed.codeType}: ${afterDesc}. Only the ${parsed.codeType} should be on this line.`;
-        found = afterRaw;
-      }
-
-      const highlightRanges = [];
-      if (start > 0) highlightRanges.push({ start: 0, end: start, message });
-      if (end < trimmed.length) highlightRanges.push({ start: end, end: trimmed.length, message });
-
-      return {
-        parsed,
-        message,
-        found,
-        highlightRanges,
-        fix: `Remove the extra text so only ${parsed.normalized} remains (click "Use suggestion" below).`,
-      };
+      candidates.push({ start, end, raw: m[0] });
     }
   }
 
-  return null;
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => a.start - b.start);
+
+  // If 2+ codes appear on one line, never offer "Use suggestion" — it would silently drop the others.
+  if (candidates.length >= 2) {
+    const list = candidates.map((c) => c.raw.toUpperCase()).join(', ');
+    const message = `Found ${candidates.length} CIN/LLPIN codes on one line (${list}). Put each CIN or LLPIN on its own line.`;
+    return {
+      multiple: true,
+      message,
+      found: list,
+      highlightRanges: [{ start: 0, end: trimmed.length, message }],
+      fix: 'Split this line so each CIN or LLPIN is on its own separate line.',
+    };
+  }
+
+  const { start, end, raw: candidate } = candidates[0];
+  const parsed = parseLine(candidate, { currentYear });
+  if (!parsed.valid) return null;
+
+  const beforeRaw = trimmed.slice(0, start);
+  const afterRaw = trimmed.slice(end);
+  const beforeDesc = describeExtraChunk(beforeRaw);
+  const afterDesc = describeExtraChunk(afterRaw);
+
+  let message;
+  let found;
+  if (beforeRaw && afterRaw) {
+    message = `Extra text around the ${parsed.codeType}: ${beforeDesc} before and ${afterDesc} after. Only the ${parsed.codeType} should be on this line.`;
+    found = `${beforeRaw} … ${afterRaw}`;
+  } else if (beforeRaw) {
+    message = `Extra text before the ${parsed.codeType}: ${beforeDesc}. Only the ${parsed.codeType} should be on this line.`;
+    found = beforeRaw;
+  } else {
+    message = `Extra text after the ${parsed.codeType}: ${afterDesc}. Only the ${parsed.codeType} should be on this line.`;
+    found = afterRaw;
+  }
+
+  const highlightRanges = [];
+  if (start > 0) highlightRanges.push({ start: 0, end: start, message });
+  if (end < trimmed.length) highlightRanges.push({ start: end, end: trimmed.length, message });
+
+  return {
+    multiple: false,
+    parsed,
+    message,
+    found,
+    highlightRanges,
+    fix: `Remove the extra text so only ${parsed.normalized} remains (click "Use suggestion" below).`,
+  };
 }
 
 function makeUnrecognizedFormatError(trimmed, looksLikeForeign = false) {
@@ -1159,10 +1182,29 @@ export function parseLine(rawLine, options = {}) {
     return result;
   }
 
-  // Catch valid CIN/LLPIN wrapped in quotes, labels, list numbers, or tab + company name.
-  // Never auto-correct silently: stay invalid, name the extra text, offer "Use suggestion".
+  // Catch valid CIN/LLPIN wrapped in quotes, labels, list numbers, or tab + company name,
+  // and refuse to auto-suggest when 2+ codes appear on the same line.
   const wrapped = findEmbeddedWrapper(trimmed, currentYear);
   if (wrapped) {
+    if (wrapped.multiple) {
+      result.errors.push(
+        makeError({
+          code: 'MULTIPLE_CODES',
+          field: 'format',
+          start: 0,
+          end: trimmed.length,
+          found: wrapped.found,
+          expected: 'one CIN or LLPIN per line',
+          message: wrapped.message,
+          fix: wrapped.fix,
+        })
+      );
+      result.errorRanges = wrapped.highlightRanges;
+      result.valid = false;
+      result.status = 'invalid';
+      return result;
+    }
+
     result.codeType = wrapped.parsed.codeType;
     result.entityType = wrapped.parsed.entityType;
     result.suggestion = wrapped.parsed.normalized;

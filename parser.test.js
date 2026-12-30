@@ -478,6 +478,26 @@ describe('Wrapped CIN / LLPIN extraction (never auto-corrected silently)', () =>
     assert.equal(r2.suggestion, 'AAA-1234');
   });
 
+  test('multiple CINs or LLPINs on one line get no suggestion and tell user to split lines', () => {
+    const cases = [
+      'L17110MH1973PLC019786 AAA-1234',
+      'L17110MH1973PLC019786, U72900DL2019PTC349962',
+      'AAA-1234 / BBB-5678',
+      'L17110MH1973PLC019786 / U12345ZZ2099XYZ123456',
+    ];
+    for (const s of cases) {
+      const r = parse(s);
+      assert.equal(r.valid, false, `expected ${s} to be invalid`);
+      assert.equal(r.status, 'invalid');
+      assert.equal(r.entityType, null, `expected no single entityType for ${s}`);
+      assert.equal(r.codeType, null, `expected no single codeType for ${s}`);
+      assert.equal(r.suggestion, null, `expected no suggestion for ${s}, got ${r.suggestion}`);
+      assert.equal(r.errors.length, 1);
+      assert.equal(r.errors[0].code, 'MULTIPLE_CODES');
+      assert.match(r.errors[0].message, /on its own line/i);
+    }
+  });
+
   test('ordinary junk and invalid wrapped numbers get no suggestion', () => {
     const noSuggest = [
       '+1',
