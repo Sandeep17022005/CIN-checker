@@ -404,6 +404,101 @@ describe('LLPIN validation', () => {
   });
 });
 
+describe('Wrapped CIN / LLPIN extraction (never auto-corrected silently)', () => {
+  test('CIN inside quotes stays invalid, highlights only quotes, and suggests bare CIN', () => {
+    const r = parse('"L17110MH1973PLC019786"');
+    assert.equal(r.valid, false);
+    assert.equal(r.status, 'invalid');
+    assert.equal(r.errors.length, 1);
+    assert.equal(r.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r.errors[0].message, /quote/i);
+    assert.equal(r.suggestion, 'L17110MH1973PLC019786');
+    assert.deepEqual(
+      r.errorRanges.map((rng) => [rng.start, rng.end]),
+      [
+        [0, 1],
+        [22, 23],
+      ]
+    );
+
+    const r2 = parse('\u201Caaa-1234\u201D');
+    assert.equal(r2.valid, false);
+    assert.equal(r2.errors.length, 1);
+    assert.equal(r2.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.equal(r2.suggestion, 'AAA-1234');
+  });
+
+  test('CIN or LLPIN after a label like "CIN:" stays invalid and suggests bare number', () => {
+    const r1 = parse('CIN: L17110MH1973PLC019786');
+    assert.equal(r1.valid, false);
+    assert.equal(r1.errors.length, 1);
+    assert.equal(r1.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r1.errors[0].message, /CIN:/);
+    assert.equal(r1.suggestion, 'L17110MH1973PLC019786');
+
+    const r2 = parse('LLPIN: aaa-1234');
+    assert.equal(r2.valid, false);
+    assert.equal(r2.errors.length, 1);
+    assert.equal(r2.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r2.errors[0].message, /LLPIN:/);
+    assert.equal(r2.suggestion, 'AAA-1234');
+  });
+
+  test('CIN or LLPIN after a list number like "1." stays invalid and suggests bare number', () => {
+    const r1 = parse('1. L17110MH1973PLC019786');
+    assert.equal(r1.valid, false);
+    assert.equal(r1.errors.length, 1);
+    assert.equal(r1.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r1.errors[0].message, /1\./);
+    assert.equal(r1.suggestion, 'L17110MH1973PLC019786');
+
+    const r2 = parse('2) AAA-1234');
+    assert.equal(r2.valid, false);
+    assert.equal(r2.errors.length, 1);
+    assert.equal(r2.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r2.errors[0].message, /2\)/);
+    assert.equal(r2.suggestion, 'AAA-1234');
+  });
+
+  test('CIN or LLPIN next to a tab and company name stays invalid and suggests bare number', () => {
+    const r1 = parse('L17110MH1973PLC019786\tReliance Industries Ltd');
+    assert.equal(r1.valid, false);
+    assert.equal(r1.errors.length, 1);
+    assert.equal(r1.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r1.errors[0].message, /tab/i);
+    assert.match(r1.errors[0].message, /Reliance Industries Ltd/);
+    assert.equal(r1.suggestion, 'L17110MH1973PLC019786');
+
+    const r2 = parse('Acme Consulting LLP\tAAA-1234');
+    assert.equal(r2.valid, false);
+    assert.equal(r2.errors.length, 1);
+    assert.equal(r2.errors[0].code, 'EXTRA_WRAPPER_TEXT');
+    assert.match(r2.errors[0].message, /Acme Consulting LLP/);
+    assert.match(r2.errors[0].message, /tab/i);
+    assert.equal(r2.suggestion, 'AAA-1234');
+  });
+
+  test('ordinary junk and invalid wrapped numbers get no suggestion', () => {
+    const noSuggest = [
+      '+1',
+      '-cmd',
+      'hello',
+      '"hello"',
+      '1. hello world',
+      'CIN: not-a-code',
+      '<img src=x onerror=alert(1)>',
+      '=SUM(A1)',
+      'CIN: U12345ZZ2099XYZ123456',
+      'XL17110MH1973PLC019786Z',
+    ];
+    for (const s of noSuggest) {
+      const r = parse(s);
+      assert.equal(r.valid, false, `expected ${s} to be invalid`);
+      assert.equal(r.suggestion, null, `expected no suggestion for ${s}, got ${r.suggestion}`);
+    }
+  });
+});
+
 describe('Batch parsing, blank lines, duplicates & performance', () => {
   test('ignores blank lines, preserves line numbers, warns on case-insensitive duplicates', () => {
     const input = '\nL17110MH1973PLC019786\n\n  l17110mh1973plc019786  \nAAA-1234\nBAD\n';

@@ -815,6 +815,87 @@ function diagnoseShortOrLongCin({ result, text, origIdx, currentYear }) {
   }
 }
 
+function describeExtraChunk(chunk) {
+  if (!chunk) return '';
+  const hasTab = chunk.includes('\t');
+  const withoutTabs = chunk.replace(/\t+/g, ' ').trim();
+  if (hasTab && !withoutTabs) return 'a tab';
+  if (hasTab) {
+    const startsWithTab = /^\s*\t/.test(chunk);
+    const endsWithTab = /\t\s*$/.test(chunk);
+    if (startsWithTab && !endsWithTab) return `a tab and "${withoutTabs}"`;
+    if (endsWithTab && !startsWithTab) return `"${withoutTabs}" and a tab`;
+    return `"${withoutTabs}" (with tab)`;
+  }
+  if (!withoutTabs) return 'extra whitespace';
+  if (withoutTabs === '"') return 'opening/closing quote (")';
+  return `"${withoutTabs}"`;
+}
+
+/**
+ * Look for a valid-format CIN or LLPIN embedded inside quotes, after a label
+ * (e.g. "CIN:"), after a list number (e.g. "1."), or next to a tab + company name.
+ * Never auto-corrects silently: returns metadata for one clear error + suggestion.
+ */
+function findEmbeddedWrapper(trimmed, currentYear) {
+  if (trimmed.length === 0 || trimmed.length > 500) return null;
+
+  const patterns = [
+    /[LUlu]\d{5}[A-Za-z]{2}\d{4}[A-Za-z]{3}\d{6}/g,
+    /[A-Za-z]{3}-\d{4}/g,
+  ];
+
+  for (const re of patterns) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(trimmed)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (start === 0 && end === trimmed.length) continue;
+
+      const prev = start > 0 ? trimmed[start - 1] : '';
+      const next = end < trimmed.length ? trimmed[end] : '';
+      if ((prev && isAsciiAlnum(prev)) || (next && isAsciiAlnum(next))) continue;
+
+      const candidate = m[0];
+      const parsed = parseLine(candidate, { currentYear });
+      if (!parsed.valid) continue;
+
+      const beforeRaw = trimmed.slice(0, start);
+      const afterRaw = trimmed.slice(end);
+      const beforeDesc = describeExtraChunk(beforeRaw);
+      const afterDesc = describeExtraChunk(afterRaw);
+
+      let message;
+      let found;
+      if (beforeRaw && afterRaw) {
+        message = `Extra text around the ${parsed.codeType}: ${beforeDesc} before and ${afterDesc} after. Only the ${parsed.codeType} should be on this line.`;
+        found = `${beforeRaw} … ${afterRaw}`;
+      } else if (beforeRaw) {
+        message = `Extra text before the ${parsed.codeType}: ${beforeDesc}. Only the ${parsed.codeType} should be on this line.`;
+        found = beforeRaw;
+      } else {
+        message = `Extra text after the ${parsed.codeType}: ${afterDesc}. Only the ${parsed.codeType} should be on this line.`;
+        found = afterRaw;
+      }
+
+      const highlightRanges = [];
+      if (start > 0) highlightRanges.push({ start: 0, end: start, message });
+      if (end < trimmed.length) highlightRanges.push({ start: end, end: trimmed.length, message });
+
+      return {
+        parsed,
+        message,
+        found,
+        highlightRanges,
+        fix: `Remove the extra text so only ${parsed.normalized} remains (click "Use suggestion" below).`,
+      };
+    }
+  }
+
+  return null;
+}
+
 function makeUnrecognizedFormatError(trimmed, looksLikeForeign = false) {
   return makeError({
     code: 'UNRECOGNIZED_FORMAT',
@@ -1075,6 +1156,31 @@ export function parseLine(rawLine, options = {}) {
   if (result.isBlank) {
     result.valid = true;
     result.status = 'blank';
+    return result;
+  }
+
+  // Catch valid CIN/LLPIN wrapped in quotes, labels, list numbers, or tab + company name.
+  // Never auto-correct silently: stay invalid, name the extra text, offer "Use suggestion".
+  const wrapped = findEmbeddedWrapper(trimmed, currentYear);
+  if (wrapped) {
+    result.codeType = wrapped.parsed.codeType;
+    result.entityType = wrapped.parsed.entityType;
+    result.suggestion = wrapped.parsed.normalized;
+    result.errors.push(
+      makeError({
+        code: 'EXTRA_WRAPPER_TEXT',
+        field: 'format',
+        start: wrapped.highlightRanges[0].start,
+        end: wrapped.highlightRanges[wrapped.highlightRanges.length - 1].end,
+        found: wrapped.found,
+        expected: `only the ${wrapped.parsed.codeType} (${wrapped.parsed.normalized})`,
+        message: wrapped.message,
+        fix: wrapped.fix,
+      })
+    );
+    result.errorRanges = wrapped.highlightRanges;
+    result.valid = false;
+    result.status = 'invalid';
     return result;
   }
 
