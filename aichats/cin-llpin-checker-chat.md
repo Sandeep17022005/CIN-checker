@@ -772,3 +772,40 @@ The current local time is: 2026-12-29T14:42:04+05:30.
 </ADDITIONAL_METADATA>
 
 ---
+
+## Assistant (2026-12-29T09:16:05Z)
+
+Done — everything is committed and pushed to your public GitHub repository (`f9ed9c4` on `main`, **9 files**, 0 secrets).
+
+### URLs (added to [README.md](file:///c:/Users/toluk/Downloads/CIN/README.md#L1-L4))
+- **Repository:** https://github.com/Sandeep17022005/CIN-checker
+- **Live app (GitHub Pages):** https://sandeep17022005.github.io/CIN-checker/
+
+### One Quick Step Left to Make the Live Link Go Online
+Because `gh` (GitHub CLI) is not installed on this machine, I couldn't turn on GitHub Pages for you remotely:
+1. Open https://github.com/Sandeep17022005/CIN-checker/settings/pages
+2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
+3. Pick branch **`main`** and folder **`/ (root)`**, then click **Save**.
+4. Wait ~1 minute and open https://sandeep17022005.github.io/CIN-checker/ in an incognito window to verify it loads with no sign-in.
+
+### What Was Pushed
+- `data.js`, `parser.js`, `parser.test.js`, `index.html`, `styles.css`, `ui.js`, `package.json`, `README.md`
+- `ai-chats/cin-llpin-checker-chat.md` — unedited verbatim script export (**53,026 bytes**: 10 user messages + 12 assistant replies; 0 real secrets; contains the `C:\Users\toluk\...` paths noted earlier, untouched).
+- *(No stray files from your parent `C:\Users\toluk\` `.git` directory were included.)*
+
+*(If you want this final reply appended to `ai-chats/cin-llpin-checker-chat.md` as well, just say the word and I'll re-run the export script and push that tiny update.)*
+
+---
+
+## User (2026-12-30T06:19:46Z)
+
+<USER_REQUEST>
+Fix these, keeping the rule that nothing is auto-corrected silently. A line that contains a CIN or LLPIN inside quotes, after a label like "CIN:" or a list number like "1.", or next to a tab and a company name should stay invalid, but show one clear message naming the extra text and a "Use suggestion" button with just the number. Add tests for each, plus one proving ordinary junk gets no suggestion. Run all tests.
+
+Then rename ai-chats/ to aichats/, update any references, and check the live page after pushing. Export this chat again at the very end, unedited.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-12-30T11:49:46+05:30.
+</ADDITIONAL_METADATA>
+
+---
